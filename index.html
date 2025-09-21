@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego de Trivia</title>
+    <!-- CDN de Bootstrap 5 para el diseño responsivo y componentes -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- CDN de Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        /* Estilos personalizados con CSS puro para el tema y animaciones */
+        :root {
+            --primary-color: #3b82f6;
+            --background-light: #f1f5f9;
+            --background-dark: #1f2937;
+            --text-light: #1f2937;
+            --text-dark: #f3f4f6;
+            --card-light: #ffffff;
+            --card-dark: #374151;
+        }
+
+        /* Colores del modo claro */
+        body {
+            background-color: var(--background-light);
+            color: var(--text-light);
+            transition: background-color 0.5s, color 0.5s;
+        }
+
+        .trivia-container {
+            background-color: var(--card-light);
+            transition: background-color 0.5s;
+        }
+
+        .answer-btn {
+            background-color: #e2e8f0;
+            color: var(--text-light);
+            transition: background-color 0.2s, color 0.2s;
+        }
+        
+        .answer-btn:hover {
+            background-color: #d1d5db;
+        }
+
+        /* Colores del modo oscuro */
+        body.dark {
+            background-color: var(--background-dark);
+            color: var(--text-dark);
+        }
+
+        body.dark .trivia-container {
+            background-color: var(--card-dark);
+        }
+        
+        body.dark .answer-btn {
+            background-color: #4b5563;
+            color: var(--text-dark);
+        }
+
+        body.dark .answer-btn:hover {
+            background-color: #6b7280;
+        }
+
+        /* Animaciones para las transiciones de pantalla */
+        .fade-in {
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-out {
+            animation: fadeOut 0.5s ease-out;
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; }
+        }
+
+        /* Animación del botón de carga */
+        .loader {
+            border-top-color: #3b82f6;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Estilos para el estado correcto e incorrecto */
+        .answer-btn.correct { background-color: #10b981 !important; color: white !important; }
+        .answer-btn.incorrect { background-color: #ef4444 !important; color: white !important; }
+
+        /* Temporizador circular */
+        .timer-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 4px solid #d1d5db;
+            border-top-color: #3b82f6;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            animation: spin 1s linear infinite;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 14px;
+            background-color: var(--card-light);
+            color: var(--text-light);
+        }
+
+        body.dark .timer-circle {
+            background-color: var(--card-dark);
+        }
+    </style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+    <!-- Navbar con Bootstrap -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <i class="fas fa-rocket text-info me-2"></i>
+                <h1 class="h5 mb-0" id="appTitle">Juego de Trivia</h1>
+            </a>
+            <div class="d-flex align-items-center">
+                <!-- Botón de Descripción (Nuevo) -->
+                <button id="descriptionBtn" class="btn btn-primary rounded-pill me-2" data-bs-toggle="modal" data-bs-target="#descriptionModal" data-lang="description_button">Descripción</button>
+
+                <!-- Selector de Idioma -->
+                <select id="languageSelector" class="form-select bg-secondary text-white border-0 me-2" aria-label="Selector de idioma">
+                    <option value="es">Español</option>
+                    <option value="en">English</option>
+                </select>
+                <!-- Botón de Modo Oscuro -->
+                <button id="themeToggle" class="btn btn-secondary border-0">
+                    <i class="fas fa-sun" id="themeIcon"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Contenido principal -->
+    <main class="flex-grow-1 d-flex align-items-center justify-content-center p-4 pt-5">
+        <div id="mainContainer" class="trivia-container w-100 mx-auto rounded-3 shadow-lg p-5 position-relative">
+            
+            <!-- Temporizador, visible durante el juego -->
+            <div id="timer" class="timer-circle d-none"></div>
+
+            <!-- Pantalla de inicio -->
+            <div id="startScreen" class="text-center fade-in">
+                <h2 class="h3 fw-bold mb-4" data-lang="start_title">Juego de Trivia</h2>
+                <p class="lead mb-4" data-lang="start_description">Pon a prueba tus conocimientos en 10 preguntas aleatorias.</p>
+                
+                <!-- Opciones del juego -->
+                <div class="row g-3 mb-4 text-start">
+                    <div class="col-12 col-md-6">
+                        <label for="difficulty" class="form-label" data-lang="difficulty_label">Dificultad:</label>
+                        <select id="difficulty" class="form-select">
+                            <option value="any" data-lang="difficulty_any">Cualquiera</option>
+                            <option value="easy" data-lang="difficulty_easy">Fácil</option>
+                            <option value="medium" data-lang="difficulty_medium">Media</option>
+                            <option value="hard" data-lang="difficulty_hard">Difícil</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label for="category" class="form-label" data-lang="category_label">Categoría:</label>
+                        <select id="category" class="form-select">
+                            <!-- Las opciones se llenan dinámicamente con JS -->
+                        </select>
+                    </div>
+                </div>
+
+                <button id="startBtn" class="btn btn-primary btn-lg rounded-pill" data-lang="start_button">Empezar Juego</button>
+            </div>
+
+            <!-- Pantalla de carga -->
+            <div id="loadingScreen" class="d-none d-flex justify-content-center align-items-center" style="height: 160px;">
+                <div class="loader spinner-border text-primary" role="status"></div>
+            </div>
+
+            <!-- Pantalla del juego -->
+            <div id="questionContainer" class="d-none">
+                <h3 id="questionText" class="h5 fw-semibold mb-4 text-center"></h3>
+                <div id="answersGrid" class="row g-3"></div>
+                <div class="mt-3 text-center text-muted">
+                    <span id="scoreDisplay"></span>
+                </div>
+            </div>
+
+            <!-- Pantalla de resultados -->
+            <div id="resultsContainer" class="d-none text-center fade-in">
+                <h2 class="h3 fw-bold mb-4" data-lang="end_title">Juego Terminado</h2>
+                <p id="finalScore" class="lead mb-4"></p>
+                <button id="restartBtn" class="btn btn-primary btn-lg rounded-pill" data-lang="end_button">Jugar de Nuevo</button>
+            </div>
+        </div>
+    </main>
+    
+    <!-- Modal de Descripción (Nuevo) -->
+    <div class="modal fade" id="descriptionModal" tabindex="-1" aria-labelledby="descriptionModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content text-dark bg-white rounded-3 shadow-lg p-3">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="descriptionModalLabel" data-lang="modal_title">Acerca de este Juego</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3" data-lang="modal_what">Este es un juego de trivia simple para poner a prueba tus conocimientos sobre diversos temas. El juego consta de 10 preguntas con respuestas de opción múltiple.</p>
+                    <p class="mb-2 fw-bold" data-lang="modal_how_to_play">Cómo Jugar:</p>
+                    <ul class="list-unstyled mb-3 ps-3">
+                        <li data-lang="modal_step1"><i class="fas fa-check-circle text-success me-2"></i>Selecciona una dificultad y una categoría.</li>
+                        <li data-lang="modal_step2"><i class="fas fa-check-circle text-success me-2"></i>Haz clic en "Empezar Juego" para cargar las preguntas.</li>
+                        <li data-lang="modal_step3"><i class="fas fa-check-circle text-success me-2"></i>Responde cada pregunta antes de que se acabe el tiempo.</li>
+                        <li data-lang="modal_step4"><i class="fas fa-check-circle text-success me-2"></i>Al final, verás tu puntaje final.</li>
+                    </ul>
+                    <p class="mb-3 fw-bold" data-lang="modal_developed_with">Desarrollado con:</p>
+                    <div class="d-flex justify-content-center flex-wrap gap-4 mb-3">
+                        <div class="text-center">
+                            <i class="fab fa-html5 text-orange-500 fa-3x"></i>
+                            <span class="d-block">HTML5</span>
+                        </div>
+                        <div class="text-center">
+                            <i class="fab fa-css3-alt text-blue-500 fa-3x"></i>
+                            <span class="d-block">Bootstrap & CSS</span>
+                        </div>
+                        <div class="text-center">
+                            <i class="fab fa-js-square text-yellow-500 fa-3x"></i>
+                            <span class="d-block">JavaScript</span>
+                        </div>
+                        <div class="text-center">
+                            <i class="fas fa-database text-gray-500 fa-3x"></i>
+                            <span class="d-block">OpenTDB API</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 d-flex justify-content-center">
+                     <button type="button" class="btn btn-primary rounded-pill" data-bs-dismiss="modal" data-lang="modal_close_button">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white p-4 text-center mt-auto">
+        <p class="small mb-1">&copy; 2025 Juego de Trivia. Todos los derechos reservados. | Creado por valeHR</p>
+        <p class="x-small mb-0">
+            <a href="https://github.com/valeHR" target="_blank" class="text-white-50 text-decoration-none hover:text-white transition">
+                <i class="fab fa-github"></i> Perfil de GitHub
+            </a>
+        </p>
+    </footer>
+
+    <!-- Scripts de Bootstrap y JavaScript personalizado -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const translations = {
+            'es': {
+                'start_title': 'Juego de Trivia',
+                'start_description': 'Pon a prueba tus conocimientos en 10 preguntas aleatorias.',
+                'start_button': 'Empezar Juego',
+                'end_title': 'Juego Terminado',
+                'end_button': 'Jugar de Nuevo',
+                'score_prefix': 'Pregunta ',
+                'score_middle': ' de ',
+                'score_suffix': ' - Puntaje: ',
+                'final_score_prefix': 'Tu puntaje final es: ',
+                'final_score_suffix': ' de ',
+                'loading_message': 'Cargando preguntas...',
+                'error_message': 'No se pudieron cargar las preguntas. Por favor, inténtalo de nuevo.',
+                'difficulty_label': 'Dificultad:',
+                'difficulty_any': 'Cualquiera',
+                'difficulty_easy': 'Fácil',
+                'difficulty_medium': 'Media',
+                'difficulty_hard': 'Difícil',
+                'category_label': 'Categoría:',
+                'category_any': 'Cualquiera',
+                'timeout_message': '¡Se acabó el tiempo!',
+                'description_button': 'Descripción',
+                'modal_title': 'Acerca de este Juego',
+                'modal_what': 'Este es un juego de trivia simple para poner a prueba tus conocimientos sobre diversos temas. El juego consta de 10 preguntas con respuestas de opción múltiple.',
+                'modal_how_to_play': 'Cómo Jugar:',
+                'modal_step1': 'Selecciona una dificultad y una categoría.',
+                'modal_step2': 'Haz clic en "Empezar Juego" para cargar las preguntas.',
+                'modal_step3': 'Responde cada pregunta antes de que se acabe el tiempo.',
+                'modal_step4': 'Al final, verás tu puntaje final.',
+                'modal_developed_with': 'Desarrollado con:',
+                'modal_close_button': 'Cerrar',
+            },
+            'en': {
+                'start_title': 'Trivia Game',
+                'start_description': 'Test your knowledge with 10 random questions.',
+                'start_button': 'Start Game',
+                'end_title': 'Game Over',
+                'end_button': 'Play Again',
+                'score_prefix': 'Question ',
+                'score_middle': ' of ',
+                'score_suffix': ' - Score: ',
+                'final_score_prefix': 'Your final score is: ',
+                'final_score_suffix': ' out of ',
+                'loading_message': 'Loading questions...',
+                'error_message': 'Could not load questions. Please try again.',
+                'difficulty_label': 'Difficulty:',
+                'difficulty_any': 'Any',
+                'difficulty_easy': 'Easy',
+                'difficulty_medium': 'Medium',
+                'difficulty_hard': 'Hard',
+                'category_label': 'Category:',
+                'category_any': 'Any',
+                'timeout_message': 'Time\'s up!',
+                'description_button': 'Description',
+                'modal_title': 'About this Game',
+                'modal_what': 'This is a simple trivia game to test your knowledge on various topics. The game consists of 10 multiple-choice questions.',
+                'modal_how_to_play': 'How to Play:',
+                'modal_step1': 'Select a difficulty and a category.',
+                'modal_step2': 'Click "Start Game" to load the questions.',
+                'modal_step3': 'Answer each question before time runs out.',
+                'modal_step4': 'At the end, you will see your final score.',
+                'modal_developed_with': 'Developed with:',
+                'modal_close_button': 'Close',
+            }
+        };
+
+        // Variables del DOM
+        const startScreen = document.getElementById('startScreen');
+        const questionContainer = document.getElementById('questionContainer');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const loadingScreen = document.getElementById('loadingScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const questionText = document.getElementById('questionText');
+        const answersGrid = document.getElementById('answersGrid');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const finalScore = document.getElementById('finalScore');
+        const languageSelector = document.getElementById('languageSelector');
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const difficultySelector = document.getElementById('difficulty');
+        const categorySelector = document.getElementById('category');
+        const timerElement = document.getElementById('timer');
+        const descriptionModal = new bootstrap.Modal(document.getElementById('descriptionModal'));
+        const mainContainer = document.getElementById('mainContainer');
+
+        let questions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let currentLanguage = languageSelector.value;
+        let isDark = false;
+        let timerInterval;
+
+        // --- FUNCIONES DE LÓGICA DEL JUEGO ---
+
+        const getCategories = async () => {
+            const API_URL = 'https://opentdb.com/api_category.php';
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                const categories = data.trivia_categories;
+                
+                // Agregar la opción "Cualquiera"
+                const anyOption = document.createElement('option');
+                anyOption.value = 'any';
+                anyOption.textContent = translations[currentLanguage]['category_any'];
+                categorySelector.appendChild(anyOption);
+                
+                // Llenar el selector con las categorías de la API
+                categories.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat.id;
+                    option.textContent = cat.name;
+                    categorySelector.appendChild(option);
+                });
+            } catch (error) {
+                console.error("Error al obtener las categorías:", error);
+                // Si falla, al menos la opción "Cualquiera" estará disponible
+            }
+        };
+
+        const getQuestions = async () => {
+            hideScreens();
+            loadingScreen.classList.remove('d-none');
+            loadingScreen.classList.add('fade-in');
+
+            const category = categorySelector.value !== 'any' ? `&category=${categorySelector.value}` : '';
+            const difficulty = difficultySelector.value !== 'any' ? `&difficulty=${difficultySelector.value}` : '';
+            const API_URL = `https://opentdb.com/api.php?amount=10&type=multiple&encode=base64${category}${difficulty}`;
+
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                questions = data.results.map(q => {
+                    return {
+                        question: atob(q.question),
+                        correct_answer: atob(q.correct_answer),
+                        incorrect_answers: q.incorrect_answers.map(a => atob(a))
+                    };
+                });
+                startGame();
+            } catch (error) {
+                console.error("Error al obtener las preguntas:", error);
+                loadingScreen.classList.add('d-none');
+                startScreen.classList.remove('d-none');
+                
+                // Mostrar un mensaje de error en el DOM
+                const message = translations[currentLanguage]['error_message'];
+                const messageBox = document.createElement('div');
+                messageBox.textContent = message;
+                messageBox.className = 'position-fixed top-0 start-50 translate-middle-x mt-3 alert alert-danger';
+                document.body.appendChild(messageBox);
+                setTimeout(() => document.body.removeChild(messageBox), 3000);
+            }
+        };
+
+        const startGame = () => {
+            hideScreens();
+            questionContainer.classList.remove('d-none');
+            questionContainer.classList.add('fade-in');
+            timerElement.classList.remove('d-none');
+            currentQuestionIndex = 0;
+            score = 0;
+            showQuestion();
+        };
+
+        const showQuestion = () => {
+            resetTimer();
+            const currentQuestion = questions[currentQuestionIndex];
+            questionText.textContent = currentQuestion.question;
+            answersGrid.innerHTML = '';
+            
+            const allAnswers = shuffleArray([...currentQuestion.incorrect_answers, currentQuestion.correct_answer]);
+
+            allAnswers.forEach(answer => {
+                const button = document.createElement('button');
+                button.classList.add('answer-btn', 'btn', 'btn-light', 'w-100', 'py-3', 'rounded-3', 'text-start');
+                button.textContent = answer;
+                button.dataset.correct = (answer === currentQuestion.correct_answer);
+                answersGrid.appendChild(button);
+                button.addEventListener('click', handleAnswer);
+            });
+            updateScoreDisplay();
+        };
+
+        const handleAnswer = (e) => {
+            clearInterval(timerInterval); // Detener el temporizador
+            const selectedButton = e.target;
+            const isCorrect = selectedButton.dataset.correct === 'true';
+
+            // Deshabilitar todos los botones para evitar múltiples clics
+            Array.from(answersGrid.children).forEach(button => {
+                button.disabled = true;
+            });
+            
+            if (isCorrect) {
+                score++;
+                selectedButton.classList.add('correct');
+            } else {
+                selectedButton.classList.add('incorrect');
+                const correctButton = Array.from(answersGrid.children).find(btn => btn.dataset.correct === 'true');
+                if (correctButton) {
+                    correctButton.classList.add('correct');
+                }
+            }
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length) {
+                    showQuestion();
+                } else {
+                    showResults();
+                }
+            }, 1500);
+        };
+
+        const showResults = () => {
+            hideScreens();
+            resultsContainer.classList.remove('d-none');
+            resultsContainer.classList.add('fade-in');
+            finalScore.textContent = `${translations[currentLanguage]['final_score_prefix']}${score}${translations[currentLanguage]['final_score_suffix']}${questions.length}`;
+        };
+
+        const updateScoreDisplay = () => {
+            scoreDisplay.textContent = `${translations[currentLanguage]['score_prefix']}${currentQuestionIndex + 1}${translations[currentLanguage]['score_middle']}${questions.length}${translations[currentLanguage]['score_suffix']}${score}`;
+        };
+
+        // --- FUNCIONES DE TEMPORIZADOR ---
+
+        const resetTimer = () => {
+            clearInterval(timerInterval);
+            let timeLeft = 15;
+            timerElement.textContent = timeLeft;
+            timerElement.style.animation = 'none'; // Reiniciar la animación
+            timerElement.offsetHeight; // Forzar reflow
+            timerElement.style.animation = null; // Aplicar animación
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerElement.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeout();
+                }
+            }, 1000);
+        };
+        
+        const handleTimeout = () => {
+            const correctButton = Array.from(answersGrid.children).find(btn => btn.dataset.correct === 'true');
+            if (correctButton) {
+                correctButton.classList.add('correct');
+            }
+            Array.from(answersGrid.children).forEach(button => {
+                button.disabled = true;
+            });
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length) {
+                    showQuestion();
+                } else {
+                    showResults();
+                }
+            }, 1500);
+        };
+
+        // --- FUNCIONES DE UTILIDAD Y UI ---
+
+        const hideScreens = () => {
+            startScreen.classList.add('d-none');
+            questionContainer.classList.add('d-none');
+            resultsContainer.classList.add('d-none');
+            loadingScreen.classList.add('d-none');
+            timerElement.classList.add('d-none');
+        };
+
+        const shuffleArray = (array) => {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        };
+
+        // --- GESTIÓN DE EVENTOS DE INTERFAZ ---
+        
+        const updateUI = () => {
+            document.querySelectorAll('[data-lang]').forEach(element => {
+                const key = element.getAttribute('data-lang');
+                if (translations[currentLanguage] && translations[currentLanguage][key]) {
+                    element.textContent = translations[currentLanguage][key];
+                }
+            });
+            if (!questionContainer.classList.contains('d-none')) {
+                updateScoreDisplay();
+            }
+            // Actualizar opciones de dificultad
+            document.querySelectorAll('#difficulty option').forEach(option => {
+                const key = option.getAttribute('data-lang');
+                if (translations[currentLanguage] && translations[currentLanguage][key]) {
+                    option.textContent = translations[currentLanguage][key];
+                }
+            });
+            // Actualizar la opción de "Cualquiera" en categoría
+            const anyCategoryOption = categorySelector.querySelector('option[value="any"]');
+            if (anyCategoryOption) {
+                anyCategoryOption.textContent = translations[currentLanguage]['category_any'];
+            }
+        };
+
+        const toggleTheme = () => {
+            isDark = !isDark;
+            if (isDark) {
+                document.body.classList.add('dark');
+                themeIcon.classList.remove('fa-sun');
+                themeIcon.classList.add('fa-moon');
+            } else {
+                document.body.classList.remove('dark');
+                themeIcon.classList.remove('fa-moon');
+                themeIcon.classList.add('fa-sun');
+            }
+        };
+
+        startBtn.addEventListener('click', getQuestions);
+        restartBtn.addEventListener('click', () => {
+            hideScreens();
+            startScreen.classList.remove('d-none');
+            startScreen.classList.add('fade-in');
+        });
+        languageSelector.addEventListener('change', (e) => {
+            currentLanguage = e.target.value;
+            updateUI();
+        });
+        themeToggle.addEventListener('click', toggleTheme);
+
+        // Inicializar la aplicación
+        document.addEventListener('DOMContentLoaded', () => {
+            getCategories();
+            updateUI();
+        });
+    </script>
+</body>
+</html>
